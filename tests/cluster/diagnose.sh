@@ -3,6 +3,8 @@
 set -uo pipefail
 k() { kubectl --context "${PROFILE:-taskboard}" "$@"; }
 k get pods -A -o wide
+echo "--- warnings"
+k get events -A --field-selector type=Warning --sort-by .lastTimestamp | tail -40
 k -n argocd get applications
 k -n argocd get applications -o json |
   jq '.items[] | {app: .metadata.name, conditions: .status.conditions, operation: .status.operationState.message, unhealthy: [.status.resources[]? | select(.health.status? and .health.status != "Healthy")]}'
