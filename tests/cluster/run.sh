@@ -65,7 +65,7 @@ retry 90 has_task
 
 step "Network policies are enforced"
 from_web() { k -n "$APP" exec deploy/taskboard-web -- "$@"; }
-from_web wget -q -T 5 -O /dev/null http://taskboard-api:8000/healthz
+from_web nc -z -w 5 taskboard-api 8000 # the same check must succeed where traffic is allowed
 if from_web nc -z -w 5 taskboard-postgres 5432; then echo "web can reach the database" >&2; exit 1; fi
 
 step "Argo CD repairs drift"

@@ -91,43 +91,43 @@ jobs:
         if: failure()
         run: tests/cluster/diagnose.sh
 
-  changes:
-    name: Did the app change?
+  version:
+    name: Is there anything to publish?
     runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main'
     outputs:
-      app: ${{ steps.diff.outputs.app }}
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - id: diff
-        env:
-          BEFORE: ${{ github.event.before }}
+      # The tag names the last commit that changed app/, and is published once. So a failed run
+      # is picked up by the next push, and an unrelated push never undoes a rollback in dev.
+      - id: version
         run: |
-          # No usable starting commit (first push, or a manual run) counts as a change.
-          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BEFORE" "$GITHUB_SHA" -- app; then
-            echo "app=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "app=true" >> "$GITHUB_OUTPUT"
-          fi
+          tag=sha-$(git log -1 --format=%H -- app | cut -c1-12)
+          publish=false
+          for image in "$API_IMAGE" "$WEB_IMAGE"; do
+            docker buildx imagetools inspect "$image:$tag" >/dev/null 2>&1 || publish=true
+          done
+          echo "$tag publish=$publish"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
   publish:
     name: Publish images
-    needs: [test, validate, cluster, changes]
-    if: needs.changes.outputs.app == 'true'
+    needs: [test, validate, cluster, version]
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
-    outputs:
-      tag: ${{ steps.tag.outputs.tag }}
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: tag
-        run: echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -141,8 +141,8 @@ jobs:
           context: app/api
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.API_IMAGE }}:${{ steps.tag.outputs.tag }}
-          build-args: APP_VERSION=${{ steps.tag.outputs.tag }}
+          tags: ${{ env.API_IMAGE }}:${{ env.TAG }}
+          build-args: APP_VERSION=${{ env.TAG }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           sbom: true
           cache-from: type=gha,scope=api
@@ -152,7 +152,7 @@ jobs:
           context: app/web
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ env.WEB_IMAGE }}:${{ steps.tag.outputs.tag }}
+          tags: ${{ env.WEB_IMAGE }}:${{ env.TAG }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           sbom: true
           cache-from: type=gha,scope=web
@@ -161,7 +161,7 @@ jobs:
         run: |
           docker logout ghcr.io
           for image in "$API_IMAGE" "$WEB_IMAGE"; do
-            platforms=$(docker buildx imagetools inspect "$image:${{ steps.tag.outputs.tag }}" \
+            platforms=$(docker buildx imagetools inspect "$image:$TAG" \
               --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}} {{end}}') || {
               echo "::error::$image is private. Make it public under the package's settings on GitHub."
               exit 1
@@ -172,7 +172,7 @@ jobs:
 
   release-dev:
     name: Release to dev
-    needs: publish
+    needs: [version, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -183,7 +183,7 @@ jobs:
           ref: main
       # CI's job ends with this commit. Argo CD sees it and does the deployment.
       - env:
-          TAG: ${{ needs.publish.outputs.tag }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           scripts/set-release.sh dev "$TAG"
           git config user.name "github-actions[bot]"
