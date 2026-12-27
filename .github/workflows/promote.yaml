@@ -1,0 +1,37 @@
+# Prepares a promotion branch and links to its pull request. A person opens the pull request:
+# ones opened by a workflow's own token don't trigger CI, so nothing would check them.
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: What to promote
+        type: choice
+        options: [dev to staging, staging to prod]
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - env:
+          STEP: ${{ inputs.step }}
+        run: |
+          from=${STEP% to *} to=${STEP#* to }
+          scripts/promote.sh "$from" "$to" | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --quiet && exit 0
+          tag=$(awk '/newTag/ {print $2; exit}' "deploy/overlays/$to/release/kustomization.yaml")
+          branch="promote/$to-$tag"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -am "Promote $tag to $to"
+          git push --force origin "$branch"
+          echo "[Open the pull request]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)" >> "$GITHUB_STEP_SUMMARY"

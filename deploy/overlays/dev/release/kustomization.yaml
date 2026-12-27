@@ -1,0 +1,8 @@
+# What this environment runs. Written by scripts/set-release.sh; promoting copies this file.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  - name: ghcr.io/naran101/argocd-taskboard-api
+    newTag: unreleased
+  - name: ghcr.io/naran101/argocd-taskboard-web
+    newTag: unreleased

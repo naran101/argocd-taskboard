@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taskboard</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Taskboard</h1>
+    <p id="release"><span id="env">connecting</span> <code id="version"></code></p>
+  </header>
+  <main>
+    <form id="add">
+      <label for="title">New task</label>
+      <input id="title" name="title" maxlength="200" required autocomplete="off">
+      <button>Add task</button>
+    </form>
+    <p id="message" role="status"></p>
+    <div id="board">
+      <section data-status="todo"><h2>To do <span class="count"></span></h2><ul></ul></section>
+      <section data-status="doing"><h2>Doing <span class="count"></span></h2><ul></ul></section>
+      <section data-status="done"><h2>Done <span class="count"></span></h2><ul></ul></section>
+    </div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

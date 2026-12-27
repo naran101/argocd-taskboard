@@ -1,0 +1,42 @@
+# Projects are the guard rails: which repos, namespaces and resource kinds an app may use.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: taskboard
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: The task manager, in every environment
+  sourceRepos:
+    - https://github.com/naran101/argocd-taskboard.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: taskboard-*
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }
+  # Secrets never come from this public repo, and an app may not grant itself permissions.
+  namespaceResourceBlacklist:
+    - { group: "", kind: Secret }
+    - { group: rbac.authorization.k8s.io, kind: Role }
+    - { group: rbac.authorization.k8s.io, kind: RoleBinding }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Shared cluster services
+  sourceRepos:
+    - https://github.com/naran101/argocd-taskboard.git
+    - https://prometheus-community.github.io/helm-charts
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: monitoring
+    - server: https://kubernetes.default.svc
+      namespace: kube-system
+  clusterResourceWhitelist:
+    - { group: "*", kind: "*" }

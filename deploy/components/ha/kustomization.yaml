@@ -1,0 +1,9 @@
+# Switched on by staging and prod: autoscaling, and a floor during node drains.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - hpa.yaml
+  - pdb.yaml
+replicas:
+  - name: taskboard-web
+    count: 2

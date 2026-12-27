@@ -1,0 +1,44 @@
+# A Sync hook, not PreSync: on the very first sync Postgres does not exist until wave -2,
+# so a PreSync migration would wait forever for a database that Argo CD has not created yet.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: taskboard-migrate
+  labels:
+    app.kubernetes.io/name: taskboard-migrate
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: taskboard-migrate
+        taskboard/db-client: "true"
+    spec:
+      serviceAccountName: taskboard
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/naran101/argocd-taskboard-api
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, taskboard.migrate]
+          envFrom:
+            - configMapRef: { name: taskboard-config }
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: taskboard-db, key: password } }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

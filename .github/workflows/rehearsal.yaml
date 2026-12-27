@@ -1,0 +1,38 @@
+# The complete setup, exactly as `make up` does it on a laptop, then every lab.
+# Run it by hand after changing Argo CD, monitoring or the labs.
+name: Full rehearsal
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: make up
+      - name: Wait for every application
+        run: |
+          k() { kubectl --context taskboard -n argocd "$@"; }
+          for app in root monitoring taskboard-dev taskboard-staging; do
+            timeout 900 bash -c "until [ \"\$(kubectl --context taskboard -n argocd get application $app -o jsonpath='{.status.sync.status} {.status.health.status}')\" = 'Synced Healthy' ]; do sleep 5; done"
+            echo "$app: Synced Healthy"
+          done
+          test "$(k get application taskboard-prod -o jsonpath='{.status.sync.status}')" = OutOfSync
+          echo "taskboard-prod: waiting for a manual sync, as designed"
+          make status
+      - name: Prometheus scrapes the app
+        run: |
+          query() {
+            kubectl --context taskboard -n monitoring exec statefulset/prometheus-monitoring-prometheus -c prometheus -- \
+              promtool query instant http://localhost:9090 'sum by (namespace) (up{namespace=~"taskboard-.*"})'
+          }
+          for _ in $(seq 40); do query | grep -q taskboard-staging && break; sleep 5; done
+          query | tee /dev/stderr | grep -q taskboard-dev
+      - run: labs/check.sh
+      - if: failure()
+        run: tests/cluster/diagnose.sh

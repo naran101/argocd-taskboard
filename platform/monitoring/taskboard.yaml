@@ -1,0 +1,36 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: taskboard
+spec:
+  namespaceSelector:
+    matchNames: [taskboard-dev, taskboard-staging, taskboard-prod]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: taskboard-api
+  endpoints:
+    - port: http
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: taskboard
+spec:
+  groups:
+    - name: taskboard
+      rules:
+        - alert: TaskboardErrors
+          expr: |
+            sum by (namespace) (rate(taskboard_http_requests_total{status=~"5..",route=~"/api/.*"}[5m]))
+              / sum by (namespace) (rate(taskboard_http_requests_total{route=~"/api/.*"}[5m])) > 0.05
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "More than 5% of API requests are failing in {{ $labels.namespace }}"
+        - alert: TaskboardNoReadyPods
+          expr: kube_deployment_status_replicas_available{namespace=~"taskboard-(dev|staging|prod)", deployment="taskboard-api"} == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: "No API pod is ready in {{ $labels.namespace }}"

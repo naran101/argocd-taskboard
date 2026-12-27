@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Sync order (argocd.argoproj.io/sync-wave):
+#   -3 namespace, config, service accounts, network policies
+#   -2 Postgres
+#   -1 migration job (a Sync hook)
+#    0 API
+#    1 web
+#    2 autoscaler (staging and prod)
+resources:
+  - namespace.yaml
+  - service-accounts.yaml
+  - network-policies.yaml
+  - postgres.yaml
+  - migrate.yaml
+  - api.yaml
+  - web.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: taskboard
+    includeTemplates: true
+
+# The generated name includes a content hash, so a config change rolls the pods.
+configMapGenerator:
+  - name: taskboard-config
+    literals:
+      - DB_HOST=taskboard-postgres
+      - DB_PORT=5432
+      - DB_NAME=taskboard
+      - DB_USER=taskboard
+    options:
+      annotations:
+        argocd.argoproj.io/sync-wave: "-3"

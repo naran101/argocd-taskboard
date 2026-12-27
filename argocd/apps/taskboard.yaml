@@ -1,0 +1,48 @@
+# One template, three Applications. Dev and staging sync themselves. Prod shows OutOfSync
+# after its pull request merges and waits for a person to press Sync.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: taskboard
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - list:
+        elements:
+          - { env: dev, autoSync: true }
+          - { env: staging, autoSync: true }
+          - { env: prod, autoSync: false }
+  syncPolicy:
+    # Deleting this ApplicationSet must not delete the databases.
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: taskboard-{{ .env }}
+      labels:
+        env: "{{ .env }}"
+    spec:
+      project: taskboard
+      source:
+        repoURL: https://github.com/naran101/argocd-taskboard.git
+        targetRevision: main
+        path: deploy/overlays/{{ .env }}
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: taskboard-{{ .env }}
+      syncPolicy:
+        syncOptions:
+          # Old pods still read the old ConfigMap until the rollout ends.
+          - PruneLast=true
+        retry:
+          limit: 5
+          backoff: { duration: 10s, factor: 2, maxDuration: 2m }
+  templatePatch: |
+    {{- if .autoSync }}
+    spec:
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+    {{- end }}

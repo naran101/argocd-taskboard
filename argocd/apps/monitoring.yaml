@@ -1,0 +1,52 @@
+# Two sources in one Application: a third-party Helm chart, plus our own scrape config and
+# alerts from this repo. The chart brings the custom resource types that ours need.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: platform
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.11.0
+      helm:
+        releaseName: monitoring
+        valuesObject:
+          fullnameOverride: monitoring
+          alertmanager: { enabled: false }
+          # minikube doesn't expose these to Prometheus, so they would only raise false alarms.
+          kubeControllerManager: { enabled: false }
+          kubeEtcd: { enabled: false }
+          kubeProxy: { enabled: false }
+          kubeScheduler: { enabled: false }
+          grafana:
+            # Created by scripts/bootstrap.sh. A chart-generated password would change on
+            # every render and leave this app permanently OutOfSync.
+            admin: { existingSecret: grafana-admin, userKey: username, passwordKey: password }
+          prometheusOperator:
+            admissionWebhooks: { enabled: false }
+            tls: { enabled: false }
+          prometheus:
+            prometheusSpec:
+              retention: 2d
+              ruleSelectorNilUsesHelmValues: false
+              serviceMonitorSelectorNilUsesHelmValues: false
+              resources:
+                requests: { cpu: 100m, memory: 400Mi }
+    - repoURL: https://github.com/naran101/argocd-taskboard.git
+      targetRevision: main
+      path: platform/monitoring
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      - CreateNamespace=true
+      # These resource definitions are too big for the annotation client-side apply uses.
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff: { duration: 15s, factor: 2, maxDuration: 3m }

@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f3f6f7; --panel: #e4eaec; --card: #ffffff; --ink: #17262b; --muted: #506369;
+  --line: #c9d4d7; --accent: #1f4d5c; --on-accent: #ffffff; --alert: #a3341f; --env: #506369;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10191c; --panel: #18252a; --card: #223238; --ink: #e6eef0; --muted: #9db0b6;
+    --line: #34484f; --accent: #8cc7d8; --on-accent: #10191c; --alert: #f0917c;
+  }
+}
+/* A different stripe per environment, so you always know which one you're looking at. */
+[data-env="dev"] { --env: #2f7d4f; }
+[data-env="staging"] { --env: #a8700b; }
+[data-env="prod"] { --env: #b23a2e; }
+
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); border-top: 6px solid var(--env);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+header, main { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; padding-top: 20px; }
+h1 { font-size: 1.6rem; margin: 0; }
+#release { margin: 0; color: var(--muted); }
+#env { color: #fff; background: var(--env); border-radius: 4px; padding: 2px 8px; font-weight: 600; }
+#add { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; margin: 20px 0 0; }
+#add label { grid-column: 1 / -1; font-weight: 600; }
+input, button { font: inherit; border-radius: 6px; padding: 8px 12px; min-height: 42px; }
+input { min-width: 0; border: 1px solid var(--muted); background: var(--card); color: var(--ink); }
+button { border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#add button { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#message { color: var(--alert); min-height: 1.5em; margin: 8px 0; }
+#board { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; align-items: start; padding-bottom: 32px; }
+section { background: var(--panel); border-radius: 8px; padding: 12px; }
+h2 { font-size: 1rem; margin: 0 0 8px; }
+.count { color: var(--muted); font-weight: 400; }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+li { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+li span { overflow-wrap: anywhere; }
+li div { display: flex; gap: 6px; margin-top: 8px; }
+li div button:last-child { margin-left: auto; }

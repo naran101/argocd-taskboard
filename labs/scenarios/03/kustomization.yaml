@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: taskboard-lab
+resources:
+  - ../../../deploy/overlays/dev
+patches:
+  - target: { kind: Service, name: taskboard-postgres }
+    patch: |
+      - op: replace
+        path: /spec/selector/app.kubernetes.io~1name
+        value: postgres
