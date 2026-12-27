@@ -21,7 +21,8 @@ That is why this works with a cluster on a laptop, and why CI holds no cluster c
 
 ## Start it
 
-You need Docker with at least 8 GB of memory available, and three tools:
+You need Docker and three tools. The cluster takes 6 GB of memory, which fits Docker Desktop's 8 GB
+setting. For more headroom, raise Docker's limit first, then run `make up MEMORY=10g`.
 
 ```sh
 brew install minikube kubectl openssl

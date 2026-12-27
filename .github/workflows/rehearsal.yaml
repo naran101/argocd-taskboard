@@ -39,5 +39,10 @@ jobs:
           echo "not scraping both environments: $result" >&2
           exit 1
       - run: labs/check.sh
+      - name: Memory used, and anything killed for lack of it
+        run: |
+          docker stats --no-stream taskboard
+          docker exec taskboard cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
+          kubectl --context taskboard get pods -A | awk 'NR == 1 || $5 > 0'
       - if: failure()
         run: tests/cluster/diagnose.sh
