@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 PROFILE=${PROFILE:-taskboard}
 CPUS=${CPUS:-4}
-MEMORY=${MEMORY:-6g} # must be below Docker Desktop's own limit; its 8 GB setting offers about 7.7
+MEMORY=${MEMORY:-8g} # Docker Desktop's own limit must be higher than this, so set that to 10 GB
 KUBERNETES_VERSION=${KUBERNETES_VERSION:-v1.37.0}
 
 for tool in docker minikube kubectl openssl; do
