@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Start every lab and confirm it fails the way its write-up says. Spoilers inside.
+#   labs/check.sh        every lab
+#   labs/check.sh 3 7    just these
 set -euo pipefail
 cd "$(dirname "$0")/.."
 k() { kubectl --context "${PROFILE:-taskboard}" "$@"; }
@@ -21,8 +23,9 @@ lab_7() { [ "$(lab get events -o jsonpath='{range .items[*]}{.message}{"\n"}{end
 lab_8() { app '{.status.operationState}' | grep -q 'not permitted in project'; }
 lab_9() { event 'FailedCreate.*violates PodSecurity' && [ -z "$(pods taskboard-web '{.items[*].metadata.name}')" ]; }
 
+[ $# -gt 0 ] || set -- 1 2 3 4 5 6 7 8 9
 failed=0
-for n in ${*:-1 2 3 4 5 6 7 8 9}; do
+for n in "$@"; do
   labs/run.sh "$n" >/dev/null
   deadline=$((SECONDS + 300))
   until "lab_$n"; do

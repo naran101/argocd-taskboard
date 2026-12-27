@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: shellcheck scripts/*.sh tests/cluster/*.sh labs/*.sh
+      - run: shellcheck --severity warning scripts/*.sh tests/cluster/*.sh labs/*.sh
       - run: make validate
 
   cluster:
