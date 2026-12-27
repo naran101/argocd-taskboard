@@ -181,11 +181,13 @@ report, then `enforce`. *What's similar on OpenShift?* Security Context Constrai
 - **Rollback:** revert a release commit and time how long dev takes to go back.
 - **Safe migration:** rename the `title` column with no downtime. You'll need more than one release.
 - **Rebuild:** `make down && make up`. What came back from Git, and what was lost?
+- **Stuck namespace:** start lab 6, then delete its Application and its namespace by hand while the sync is still waiting. Why does the namespace stay in Terminating? How do you get out of it safely?
 - **Upgrade:** move Argo CD to a newer version. What do you read first?
 
-<details><summary>Answers to the first and last two</summary>
+<details><summary>Answers to drift, rebuild, stuck namespace and upgrade</summary>
 
 - **Drift:** dev has no autoscaler and Git leaves `replicas` out, so Argo CD doesn't compare that field. A deleted Deployment is a real difference, so it's recreated.
 - **Rebuild:** everything in Git comes back. The tasks, the database passwords and the Argo CD admin password don't. That gap is your disaster recovery plan.
+- **Stuck namespace:** Argo CD puts a finalizer on running hook jobs, and you deleted the only thing that would remove it. `kubectl get namespace taskboard-lab -o yaml` names what's left under `status.conditions`. Find out which controller owns a finalizer before you clear it by hand; here it's safe because the Application is gone. `labs/run.sh reset` does it for you.
 - **Upgrade:** the upgrade notes for every minor version in between, and the Kubernetes versions each one supports. Then run the **Full rehearsal** workflow on a branch.
 </details>

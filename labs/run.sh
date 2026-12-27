@@ -9,8 +9,13 @@ NAMESPACE=taskboard-lab
 k() { kubectl --context "$CONTEXT" "$@"; }
 reset() {
   # The Application goes first, or it would recreate what we delete.
-  k -n argocd delete application "$NAMESPACE" --ignore-not-found --wait >/dev/null
-  k delete namespace "$NAMESPACE" --ignore-not-found --wait >/dev/null
+  k -n argocd delete application "$NAMESPACE" --ignore-not-found --timeout 60s >/dev/null
+  # Argo CD puts a finalizer on running hooks. With the Application gone, nothing would ever
+  # remove it, and the namespace would stay in Terminating forever.
+  k -n "$NAMESPACE" get jobs -o name | while read -r job; do
+    k -n "$NAMESPACE" patch "$job" --type merge -p '{"metadata":{"finalizers":null}}' >/dev/null
+  done
+  k delete namespace "$NAMESPACE" --ignore-not-found --timeout 180s >/dev/null
 }
 
 case "${1:-}" in
