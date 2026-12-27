@@ -31,8 +31,13 @@ jobs:
             kubectl --context taskboard -n monitoring exec statefulset/prometheus-monitoring-prometheus -c prometheus -- \
               promtool query instant http://localhost:9090 'sum by (namespace) (up{namespace=~"taskboard-.*"})'
           }
-          for _ in $(seq 40); do query | grep -q taskboard-staging && break; sleep 5; done
-          query | tee /dev/stderr | grep -q taskboard-dev
+          for _ in $(seq 40); do
+            result=$(query || true)
+            if [[ $result == *taskboard-dev* && $result == *taskboard-staging* ]]; then echo "$result"; exit 0; fi
+            sleep 5
+          done
+          echo "not scraping both environments: $result" >&2
+          exit 1
       - run: labs/check.sh
       - if: failure()
         run: tests/cluster/diagnose.sh
